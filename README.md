@@ -203,4 +203,474 @@ export default function RootLayout({
 
 Компонент `<Link>` працює подібно до звичайного `<a>`, але використовує клієнтську маршрутизацію, що значно покращує UX.
 
-## Типи рендеру в Next.js
+# Типи рендеру в Next.js
+
+**CSR (Client-Side Rendering)**
+
+`Client-Side Rendering` означає, що HTML сторінки формується на стороні браузера після її завантаження.  
+Тобто сервер віддає лише «порожню» сторінку з підключеним `JavaScript`, а вже сам `React` у браузері робить усі запити і будує інтерфейс.
+
+---
+
+**Як працює CSR крок за кроком**
+
+1. Користувач відкриває сторінку.
+2. Сервер повертає мінімальний HTML (практично без контенту).
+3. У браузері запускається `JavaScript (React)`.
+4. React виконує запити до API для отримання потрібних даних.
+5. Дані надходять, і React рендерить інтерфейс прямо у браузері.
+
+---
+
+**CSR добре підходить, якщо:**
+
+- у вас дуже динамічний інтерфейс (чат, дашборд),
+- багато взаємодії користувача без перезавантаження сторінки,
+- `SEO` не настільки важливий.
+
+---
+
+**Мінуси CSR**
+
+Мінус `CSR` — повільніше початкове завантаження, бо спочатку користувач бачить «порожню» сторінку, і лише потім дані підвантажуються через JavaScript.
+
+---
+
+**SSR (Server-Side Rendering)**
+
+`Server-Side Rendering` означає, що HTML сторінки створюється на сервері кожного разу, коли користувач відкриває її.
+
+Це дає змогу одразу відправити в браузер повністю заповнену сторінку, вже з даними.  
+Наприклад, якщо ви заходите на сторінку свого профілю, сервер спочатку запитує дані (наприклад, імʼя користувача) і формує готовий HTML. Тільки після цього браузер відображає сторінку.
+
+---
+
+**Як працює SSR крок за кроком**
+
+1. Користувач клікає на посилання або відкриває сторінку.
+2. Браузер надсилає запит на сервер `Next.js`.
+3. `Next Server` виконує потрібні запити (наприклад, до бекенду за даними профілю).
+4. Сервер генерує HTML вже з отриманими даними.
+5. Цей `HTML` надсилається користувачу, і сторінка миттєво відображається.
+
+---
+
+**SSR добре підходить, якщо:**
+
+- дані часто змінюються (наприклад, замовлення або ціни),
+- потрібен хороший `SEO`,
+- важлива швидкість першого відображення.
+
+---
+
+## Мінуси SSR
+
+Мінус `SSR` — трохи довший час відповіді, бо кожен запит заново проходить повний цикл отримання даних і рендеру.
+
+---
+
+**Підсумок**
+
+| Тип                             | Як працює                                                    | Коли застосовувати                                                     |
+| ------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| **SSR (Server-Side Rendering)** | Готовий HTML формується на сервері при кожному запиті        | Коли важлива актуальність даних та потрібна добра індексація для SEO   |
+| **CSR (Client-Side Rendering)** | HTML формується вже у браузері після завантаження JavaScript | Для динамічних і інтерактивних додатків, де SEO не є критично важливим |
+
+## Робота з API
+
+Для організації коду створимо папку` src/lib` і всередині файл `src/lib/api.ts`, у якому зберігатимемо функції для запитів:
+
+```jsx
+// src/lib/api.ts
+
+import axios from "axios";
+
+export type Note = {
+};
+
+export type NoteListResponse = {
+  notes: Note[];
+  total: number;
+};
+
+axios.defaults.baseURL = "https://next-v1-notes-api.goit.study";
+
+export const getNotes = async () => {
+  const res = await axios.get<NoteListResponse>("/notes");
+  return res.data;
+};
+```
+
+Тепер додамо код для виконання запиту до компонента сторінки /notes.
+
+```jsx
+// app/notes/page.tsx
+
+// 1. Імпортуємо функцію
+import { getNotes } from "@/lib/api";
+
+// 2. Робимо фукнцію асинхронною
+const Notes = async () => {
+  // 3. Виконуємо запит
+  const notes = await getNotes();
+  console.log("notes", notes);
+
+  return <div>Notes page</div>;
+};
+
+export default Notes;
+```
+
+Запити в сервених компонентах можна робити в середині безпосередньо без додавання додаткових хукі. Для цього достатньо зробити комопнент асинхронним
+
+```
+Чому не видно запиту в Network?
+Тому що запит виконується на сервері Next.js, ще до відправлення HTML у браузер. Це нормально, так і має бути. У браузер надходить готова сторінка з результатами – це і є SSR (Server-Side Rendering).
+```
+
+## Дириктива `'use client'`
+
+У Next.js всі компоненти за замовчуванням – серверні. Це означає, що вони виконуються на сервері, а клієнту надсилається вже згенерована HTML-сторінка.
+
+**Але є ситуації, коли нам потрібно:**
+
+- зробити запит після рендеру (наприклад, при натисканні);
+- змінити стан компонента (через useState, useEffect тощо);
+- реалізувати інтерфейсну логіку (відображення/приховування, фільтрація, події).
+
+**Рішення** – директива `'use client'`
+
+Щоб вказати, що компонент має виконуватись на клієнті, потрібно додати на початку файлу рядок:
+
+`'use client'`;
+
+```
+Це перетворює файл з серверного на клієнтський. Після цього ми можемо використовувати всі React-хуки й події, як у звичайному React.
+```
+
+Приклад клієнтського компоненту:
+
+```jsx
+// app/notes/page.tsx
+
+"use client";
+
+import { useState } from "react";
+import NoteList from "@/components/NoteList/NoteList";
+import { getNotes, Note } from "@/lib/api";
+
+const Notes = () => {
+  const [notes, setNotes] = useState<Note[]>([]);
+
+  const handleClick = async () => {
+    const response = await getNotes();
+    if (response?.notes) {
+      setNotes(response.notes);
+    }
+  };
+
+  return (
+    <section>
+      <h1>Notes List</h1>
+      <button onClick={handleClick}>Get my notes</button>
+      {notes.length > 0 && <NoteList notes={notes} />}
+    </section>
+  );
+}
+
+export default Notes;
+
+```
+
+Це приклад клієнтського рендерингу – `CSR` (Client-Side Rendering):
+
+- HTML спочатку містить тільки базову структуру
+- Дані підвантажуються вже в браузері
+- Браузер показує результат після запиту
+
+## Стан запитів: помилки та завантаження
+
+### Обробка помилок
+
+`Next.js` дозволяє відловлювати ці помилки й відображати власний інтерфейс замість "падіння" сторінки.
+
+У `Next.js` можна створити файл `error.tsx` безпосередньо у папці маршруту. Наприклад:
+
+```
+app/
+└── notes/
+    ├── page.tsx
+    └── error.tsx
+```
+
+Цей компонент буде автоматично відображений, якщо під час завантаження сторінки виникла помилка.
+
+```jsx
+// app/notes/error.tsx
+
+'use client';
+
+type Props = {
+  error: Error;
+  reset: () => void;
+};
+
+const Error = ({ error, reset }: Props) => {
+  return (
+    <div>
+      <h2>Помилка при завантаженні</h2>
+      <p>{error.message}</p>
+      <button onClick={reset}>Спробувати знову</button>
+    </div>
+  );
+}
+
+export default Error;
+```
+
+- `error.tsx` завжди рендериться на клієнті, тому обов’язково має містити директиву `'use client'`
+- До компонента передається об’єкт помилки
+- Ви можете відобразити повідомлення або надати опцію повторити спробу
+
+`Next.js` автоматично передає в `error.tsx` також функцію `reset`. Вона скидає помилку і повторно запускає логіку завантаження сторінки.
+
+### Обробка завантаження
+
+Запити можуть займати час, тому важливо показувати користувачу, що дані завантажуються.
+
+У `Next.js` для цього достатньо створити компонент `loading.tsx` у тій самій папці:
+
+```
+app/
+└── notes/
+    ├── page.tsx
+    ├── error.tsx
+    └── loading.tsx
+```
+
+```jsx
+// app/notes/loading.tsx
+
+const Loading = () => {
+  return <p>Завантаження нотатків...</p>;
+};
+
+export default Loading;
+```
+
+```
+! Дочірні маршрути автоматично успадковують компоненти loading.tsx і error.tsx з батьківської папки. Тобто ми можемо на самому верхньому рівні створити єдиний компонент loading.tsx для відображення глобального лоадера для абсолютно усіх маршрутів.
+```
+
+**Підсумок**
+
+- Помилки обробляються в `error.tsx`
+- Завантаження обробляється у `loading.tsx`
+- Все це працює автоматично, якщо компоненти знаходяться поруч із `page.tsx`
+- Ви можете перевизначати логіку для кожного маршруту окремо
+
+## Динамічні маршрути
+
+У `Next.js` структура маршруту базується на папках. Для динамічного маршруту використовується формат у квадратних дужках:
+
+```
+app/notes/[id]/page.tsx
+```
+
+- У папці `app/notes/` створіть нову папку `[id]`
+- Додайте до неї сторінку `page.tsx`
+
+![](./assets/image%20copy%202.png)
+
+`[id]` – це змінний сегмент, який означає "будь-яке значення".
+Наприклад: `/notes/123`, `/notes/abc`, `/notes/5fa9c` тощо.
+
+### Отримання id з URL
+
+`Next.js` автоматично передає параметри маршруту у пропс params. В серверному компоненті params це проміс, тому перед ним потрібно додати await, щоб почекати поки він виконається зі значенням.
+
+```jsx
+// app/notes/[id]/page.tsx
+
+type Props = {
+  params: Promise<{ id: string }>;
+};
+
+const NoteDetails = async ({ params }: Props) => {
+  const { id } = await params;
+  console.log('note id:', id);
+
+  return <div>NoteDetails</div>;
+};
+
+export default NoteDetails;
+```
+
+### Навігація на сторінку нотатки
+
+Для цього нам потрібно у компоненті `NoteItem.tsx`(компонент для рендеру нотатки або будь який компонент, який даватиме можливість додати параметер до маршруту) додати логіку навігації, за допомогою `Link`(вбудований в `Next.js` компонент для програмної навігації, фактично правильно налаштований тег `<a/>` )
+
+```jsx
+// components/NoteItem/NoteItem.tsx
+
+import Link from 'next/link';
+import { Note } from '@/lib/api';
+
+type Props = {
+item: Note;
+};
+
+const NoteItem = ({ item }: Props) => {
+return (
+
+<li>
+<Link href={`/notes/${item.id}`}>{item.title}</Link>
+</li>
+);
+};
+
+export default NoteItem;
+```
+
+## Завантаження даних у клієнтському компоненті
+
+**Проблема: обробка подій у серверному компоненті**
+
+Сторінка деталей – це серверний компонент, який виконується на сервері. Користувач отримує вже згенерований `HTML` без клієнтських обробників подій.
+
+Якщо зробити сторінку повністю клієнтською – доведеться переписати все, зокрема й асинхронну логіку. Це незручно. Замість того щоб робити всю сторінку клієнтською (що спричинило б інші проблеми), ми залишаємо `page.tsx` серверним, а вміст переносимо у клієнтський компонент.
+
+**Структура:**
+
+- app/notes/[id]/page.tsx – залишаємо page.tsx серверним
+- app/notes/[id]/NoteDetails.client.tsx – створюємо окремий клієнтський компонент для інтерактивного вмісту
+
+### Налаштування React Query
+
+Використаємо `React Query` для зручної роботи з даними в клієнтському компоненті.
+
+```
+npm i @tanstack/react-query
+```
+
+У папці `components` створимо клієнтський компонент `TanStackProvider`, завдання якого дати доступ до `queryClient` усім дочірнім компонентам. Тут ми стоврюємо наш `queryClient` та підключаємо `QueryClientProvider`
+
+```jsx
+// components/TanStackProvider/TanStackProvider.tsx
+
+"use client";
+
+import { useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+type Props = {
+  children: React.ReactNode;
+};
+
+const TanStackProvider = ({ children }: Props) => {
+  const [queryClient] = useState(() => new QueryClient());
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      {children}
+    </QueryClientProvider>
+  );
+};
+
+export default TanStackProvider;
+
+```
+
+## Prefetch і кешування
+
+Далі, до серверного компонента `app/notes/[id]/page.tsx` потрбіно додати логіку попереднього завантаження даних.
+
+Для того, щоб використати ці дані в клієнтському компоненті, необхідно використати HydrationBoundary із `React Query.`
+
+```jsx
+// app/notes/[id]/page.tsx
+
+import {
+  QueryClient,
+  HydrationBoundary,
+  dehydrate,
+} from "@tanstack/react-query";
+import { getSingleNote } from "@/lib/api";
+import NoteDetailsClient from "./NoteDetails.client";
+
+type Props = {
+  params: Promise<{ id: string }>;
+};
+
+const NoteDetails = async ({ params }: Props) => {
+  const { id } = await params;
+  const queryClient = new QueryClient();
+
+  await queryClient.prefetchQuery({
+    queryKey: ["note", id],
+    queryFn: () => getSingleNote(id),
+  });
+
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <NoteDetailsClient />
+    </HydrationBoundary>
+  );
+};
+
+export default NoteDetails;
+```
+
+- prefetchQuery – функція, яка завчасно завантажить нам ці нотатки та збереже їх у кеш на сервері. Завдяки цьому - при виклику useQuery у клієнтському компоненті, дані вже будуть доступні – без повторного запиту.
+- queryKey – ключ, за яким дані будуть збережені у кеш
+- queryFn – функція HTTP-запиту
+- HydrationBoundary – компонент, передає кеш клієнту
+- dehydrate(queryClient) – перетворює кеш у серіалізований обʼєкт
+
+## Вивід даних у клієнтському компоненті
+
+Тепер в клієнтському компоненті необхідно також отримати ідентифікатор нотатки із URL через `useParams`, додати хук `useQuery` та опрацювати дані.
+
+```jsx
+// app/notes/[id]/NoteDetails.client.tsx
+
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from 'next/navigation';
+import { getSingleNote } from "@/lib/api";
+
+const NoteDetailsClient = () => {
+	const { id } = useParams<{ id: string }>();
+
+  const { data: note, isLoading, error } = useQuery({
+    queryKey: ["note", id],
+    queryFn: () => getSingleNote(id),
+    refetchOnMount: false,
+  });
+
+  if (isLoading) return <p>Loading...</p>;
+
+  if (error || !note) return <p>Some error..</p>;
+
+  const formattedDate = note.updatedAt
+    ? `Updated at: ${note.updatedAt}`
+    : `Created at: ${note.createdAt}`;
+
+  return (
+    <div>
+      <h2>{note.title}</h2>
+      <p>{note.content}</p>
+      <p>{formattedDate}</p>
+    </div>
+  );
+};
+
+export default NoteDetailsClient;
+```
+
+Важливо не забути додати `refetchOnMount: false,`
+
+- `useParams` – хук для клієнтських компонентів, який повертає об'єкт із динамічними параметрами поточного маршруту, підставленими з URL; він не приймає жодних аргументів.
+- В `useQuery` потрібно передати той же `queryKey`, що і для `prefetchQuery`, щоб дістати із кешу дані відповідної нотатки.
+- Також обов’язково вказуємо, що нам не потрібен повторний запит при монтуванні клієнтського компонента `(refetchOnMount: false)`. Це вимикає повторний запит при монтуванні, оскільки дані вже є з `prefetchQuery`.
